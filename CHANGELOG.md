@@ -1,3 +1,8 @@
+### 6.0.3
+
+- fix: bundles i18next 27.2.12 (from 27.2.9). Formatter options reach the formatter as written: a fractional number (`scale(factor: 0.5)` passes `0.5`, not `0`), a quoted space (`join(separator: ' ')` no longer becomes `NaN`), and parentheses or the format separator inside a quoted option, also in nesting; a space before the next format no longer breaks the format. `loadLanguages()` reads only the languages it adds, and `t()` is about 30% faster with the default separators. See the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md) for the other fixes.
+- fix: bundles i18next-http-backend 4.1.3 (from 4.1.2): a language code with an `@`, like `sr@latin`, is requested again instead of falling back without a word.
+
 ### 6.0.2
 
 - fix: bundles i18next 27.2.9 (from 27.2.3). A language code without region in other casing matches again (`?lng=EN` or a capitalised cookie finds `en-US` in `supportedLngs` instead of falling back), `dir()` returns `rtl` for `AR`, an empty plural default value counts like `defaultValue: ''`, and a missing key below a number or an array is stored flat instead of throwing. See the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md) for the type fixes.
