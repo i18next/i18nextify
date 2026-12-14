@@ -71,6 +71,25 @@ describe('security: javascript:/data: URL scheme blocklist in href/src substitut
       input: '<a href="{{bad}}">x</a>',
       mustNotContain: ['javascript:'],
     },
+    // the URL parser drops tabs and newlines anywhere and controls at the start
+    {
+      name: 'tab inside javascript: still blocked',
+      translations: { bad: 'java\tscript:alert(1)' },
+      input: '<a href="{{bad}}">x</a>',
+      mustNotContain: ['script:'],
+    },
+    {
+      name: 'newline inside javascript: still blocked',
+      translations: { bad: 'jav\nascript:alert(1)' },
+      input: '<a href="{{bad}}">x</a>',
+      mustNotContain: ['script:'],
+    },
+    {
+      name: 'leading control character before javascript: still blocked',
+      translations: { bad: '\u0001javascript:alert(1)' },
+      input: '<a href="{{bad}}">x</a>',
+      mustNotContain: ['script:'],
+    },
   ]
 
   cases.forEach((c) => {

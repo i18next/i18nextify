@@ -1,5 +1,6 @@
 ### 6.0.3
 
+- security: a `javascript:` URL in a translation used in `href` or `src` passed the check when a tab, a newline or a leading control character split or preceded it (`java\tscript:`); a browser drops these characters from a URL. The scheme is checked without them now. On a page with an address the page's own base stays in front of such a translation, so this reached a scheme only in a document without a base URL.
 - fix: bundles i18next 27.2.12 (from 27.2.9). Formatter options reach the formatter as written: a fractional number (`scale(factor: 0.5)` passes `0.5`, not `0`), a quoted space (`join(separator: ' ')` no longer becomes `NaN`), and parentheses or the format separator inside a quoted option, also in nesting; a space before the next format no longer breaks the format. `loadLanguages()` reads only the languages it adds, and `t()` is about 30% faster with the default separators. See the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md) for the other fixes.
 - fix: bundles i18next-http-backend 4.1.3 (from 4.1.2): a language code with an `@`, like `sr@latin`, is requested again instead of falling back without a word.
 

@@ -5866,9 +5866,10 @@ var i18nextify = (function() {
 	}
 	const replaceInside = ["src", "href"];
 	const REGEXP = /%7B%7B(.+?)%7D%7D/g;
-	const DANGEROUS_URL_SCHEMES = /^\s*(javascript|data|vbscript|file)\s*:/i;
+	const DANGEROUS_URL_SCHEMES = /^(javascript|data|vbscript|file):/i;
 	function isDangerousUrl(value) {
-		return typeof value === "string" && DANGEROUS_URL_SCHEMES.test(value);
+		if (typeof value !== "string") return false;
+		return DANGEROUS_URL_SCHEMES.test(value.split("").filter((c) => c > " ").join(""));
 	}
 	function translateProps(node, props, tOptions = {}, overrideKey, realNodeIsUnTranslated, opts) {
 		if (!props) return props;

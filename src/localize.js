@@ -73,10 +73,15 @@ const REGEXP = /%7B%7B(.+?)%7D%7D/g // urlEncoded {{}}
 // of whether the attacker-controlled value reaches the attribute via a
 // compromised translation backend, a compromised translation file, or a
 // local override. The list covers the concrete known-exploitable schemes;
-// legitimate translation use cases never need them.
-const DANGEROUS_URL_SCHEMES = /^\s*(javascript|data|vbscript|file)\s*:/i
+// legitimate translation use cases never need them. The URL parser drops tabs
+// and newlines anywhere in a URL and controls or spaces at its ends, so
+// `java\tscript:` still runs as javascript: — the scheme is tested without
+// any of them. The same check guards the InContext editor's HTML edits in the
+// `locize` package (src/api/handleEditKey.js); a change here belongs there too.
+const DANGEROUS_URL_SCHEMES = /^(javascript|data|vbscript|file):/i
 function isDangerousUrl(value) {
-  return typeof value === 'string' && DANGEROUS_URL_SCHEMES.test(value)
+  if (typeof value !== 'string') return false
+  return DANGEROUS_URL_SCHEMES.test(value.split('').filter((c) => c > ' ').join(''))
 }
 function translateProps(
   node,
