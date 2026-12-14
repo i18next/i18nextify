@@ -76,10 +76,22 @@ export function getPathname() {
   let ret = 'root'
 
   parts.forEach((p) => {
-    if (p) ret += `_${p}`
+    if (p) ret += `_${decodePathSegment(p)}`
   })
 
   return ret
+}
+
+// location.pathname keeps a space or a non-ASCII letter percent-encoded (`/%C3%BCber`): the namespace takes it
+// as the address bar shows it (`root_über`), the name the request encodes again. decodeURI leaves the escapes
+// of `/`, `?`, `#` and the other reserved characters as they are, so a namespace never gains one; a segment
+// that decodes to a control character, `\` or `..` gives a name the backends refuse.
+function decodePathSegment(segment) {
+  try {
+    return decodeURI(segment)
+  } catch (e) {
+    return segment // a malformed escape stays as written
+  }
 }
 
 const lowerCaseTags = ['SVG', 'RECT', 'PATH']

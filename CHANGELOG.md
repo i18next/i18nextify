@@ -1,3 +1,7 @@
+### 6.0.4
+
+- fix: with `namespaceFromPath`, a page path with a non-ASCII letter or a space gave a namespace with percent escapes (`/über` became `root_%C3%BCber`). i18next-http-backend refuses such a name, as i18next-locize-backend 9.0.2 to 10.2.0 did, and 10.2.1 would load and save it under the escaped name. The path segments are decoded now (`root_über`), as the address bar shows them; escapes of `/`, `?`, `#` and the other reserved characters stay as they are. i18next-http-backend still refuses a namespace with a space.
+
 ### 6.0.3
 
 - security: a `javascript:` URL in a translation used in `href` or `src` passed the check when a tab, a newline or a leading control character split or preceded it (`java\tscript:`); a browser drops these characters from a URL. The scheme is checked without them now. On a page with an address the page's own base stays in front of such a translation, so this reached a scheme only in a document without a base URL.

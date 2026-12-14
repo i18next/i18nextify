@@ -5795,9 +5795,16 @@ var i18nextify = (function() {
 		const parts = path.split("/");
 		let ret = "root";
 		parts.forEach((p) => {
-			if (p) ret += `_${p}`;
+			if (p) ret += `_${decodePathSegment(p)}`;
 		});
 		return ret;
+	}
+	function decodePathSegment(segment) {
+		try {
+			return decodeURI(segment);
+		} catch (e) {
+			return segment;
+		}
 	}
 	const lowerCaseTags = [
 		"SVG",
