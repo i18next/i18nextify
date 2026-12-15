@@ -160,6 +160,7 @@ var i18nextify = (function() {
 		}
 		return matched;
 	};
+	const MAX_JOINED_SEGMENTS = 100;
 	const deepFind = (obj, path, keySeparator = ".") => {
 		if (!obj) return void 0;
 		if (obj[path]) {
@@ -168,6 +169,7 @@ var i18nextify = (function() {
 		}
 		if (!keySeparator) return Object.prototype.hasOwnProperty.call(obj, path) ? obj[path] : void 0;
 		const tokens = path.split(keySeparator);
+		if (tokens.length > MAX_JOINED_SEGMENTS) return Object.prototype.hasOwnProperty.call(obj, path) ? obj[path] : void 0;
 		let current = obj;
 		for (let i = 0; i < tokens.length;) {
 			if (!current || typeof current !== "object") return;
@@ -364,9 +366,17 @@ var i18nextify = (function() {
 		getResource(lng, ns, key, options = {}) {
 			const keySeparator = options.keySeparator !== void 0 ? options.keySeparator : this.options.keySeparator;
 			const ignoreJSONStructure = options.ignoreJSONStructure !== void 0 ? options.ignoreJSONStructure : this.options.ignoreJSONStructure;
-			const path = [lng, ns];
-			if (key) if (Array.isArray(key)) path.push(...key);
-			else if (isString(key) && keySeparator) path.push(...key.split(keySeparator));
+			let path = [lng, ns];
+			if (key) if (Array.isArray(key)) path = [
+				lng,
+				ns,
+				...key
+			];
+			else if (isString(key) && keySeparator) path = [
+				lng,
+				ns,
+				...key.split(keySeparator)
+			];
 			else path.push(key);
 			const result = getPath$1(this.data, path);
 			if (result != null || !ignoreJSONStructure || !isString(key)) return result;
@@ -687,39 +697,43 @@ var i18nextify = (function() {
 				...opt
 			}, opt.lng || this.language || resolved.usedLng, resolved.usedNS, resolved.usedKey, { resolved });
 			else if (!opt.skipInterpolation) {
-				if (opt.interpolation) this.interpolator.init({
-					...opt,
-					interpolation: {
-						...this.options.interpolation,
-						...opt.interpolation
+				const previous = opt.interpolation ? { ...this.interpolator } : void 0;
+				try {
+					if (previous) this.interpolator.init({
+						...opt,
+						interpolation: {
+							...this.options.interpolation,
+							...opt.interpolation
+						}
+					});
+					const skipOnVariables = isString(res) && (opt?.interpolation?.skipOnVariables !== void 0 ? opt.interpolation.skipOnVariables : this.options.interpolation.skipOnVariables);
+					let nestBef;
+					if (skipOnVariables) {
+						const nb = res.includes(this.interpolator.nestingPrefixText) ? res.match(this.interpolator.nestingRegexp) : null;
+						nestBef = nb && nb.length;
 					}
-				});
-				const skipOnVariables = isString(res) && (opt?.interpolation?.skipOnVariables !== void 0 ? opt.interpolation.skipOnVariables : this.options.interpolation.skipOnVariables);
-				let nestBef;
-				if (skipOnVariables) {
-					const nb = res.includes(this.interpolator.nestingPrefixText) ? res.match(this.interpolator.nestingRegexp) : null;
-					nestBef = nb && nb.length;
-				}
-				let data = opt.replace && !isString(opt.replace) ? opt.replace : opt;
-				if (this.options.interpolation.defaultVariables) data = {
-					...this.options.interpolation.defaultVariables,
-					...data
-				};
-				res = this.interpolator.interpolate(res, data, opt.lng || this.language || resolved.usedLng, opt);
-				if (skipOnVariables) {
-					const na = res.includes(this.interpolator.nestingPrefixText) ? res.match(this.interpolator.nestingRegexp) : null;
-					const nestAft = na && na.length;
-					if (nestBef < nestAft) opt.nest = false;
-				}
-				if (!opt.lng && resolved && resolved.res) opt.lng = this.language || resolved.usedLng;
-				if (opt.nest !== false) res = this.interpolator.nest(res, (...args) => {
-					if (lastKey?.[0] === args[0] && !opt.context) {
-						this.logger.warn(`It seems you are nesting recursively key: ${args[0]} in key: ${key[0]}`);
-						return null;
+					let data = opt.replace && !isString(opt.replace) ? opt.replace : opt;
+					if (this.options.interpolation.defaultVariables) data = {
+						...this.options.interpolation.defaultVariables,
+						...data
+					};
+					res = this.interpolator.interpolate(res, data, opt.lng || this.language || resolved.usedLng, opt);
+					if (skipOnVariables) {
+						const na = res.includes(this.interpolator.nestingPrefixText) ? res.match(this.interpolator.nestingRegexp) : null;
+						const nestAft = na && na.length;
+						if (nestBef < nestAft) opt.nest = false;
 					}
-					return this.translate(...args, key);
-				}, opt);
-				if (opt.interpolation) this.interpolator.reset();
+					if (!opt.lng && resolved && resolved.res) opt.lng = this.language || resolved.usedLng;
+					if (opt.nest !== false) res = this.interpolator.nest(res, (...args) => {
+						if (lastKey?.[0] === args[0] && !opt.context) {
+							this.logger.warn(`It seems you are nesting recursively key: ${args[0]} in key: ${key[0]}`);
+							return null;
+						}
+						return this.translate(...args, key);
+					}, opt);
+				} finally {
+					if (previous) Object.assign(this.interpolator, previous);
+				}
 			}
 			const postProcess = opt.postProcess || this.options.postProcess;
 			const postProcessorNames = isString(postProcess) ? [postProcess] : postProcess;
@@ -1152,7 +1166,7 @@ var i18nextify = (function() {
 				});
 			};
 			this.resetRegExp();
-			if (typeof str === "string" && /\$t\([^)]*\{[^}]*\{\{-/.test(str)) this.logger.warn("nesting options string contains a variable inserted unescaped with {{- }}: if its value is attacker-controlled it can inject additional nesting options (e.g. redirect lng/ns). Use {{var}} there, which is escaped for the options, or sanitise untrusted input before passing it to t().");
+			if (this.logger.debug && typeof str === "string" && /\$t\([^)]*\{[^}]*\{\{-/.test(str)) this.logger.warn("nesting options string contains a variable inserted unescaped with {{- }}: if its value is attacker-controlled it can inject additional nesting options (e.g. redirect lng/ns). Use {{var}} there, which is escaped for the options, or sanitise untrusted input before passing it to t().");
 			const missingInterpolationHandler = options?.missingInterpolationHandler || this.options.missingInterpolationHandler;
 			const skipOnVariables = options?.interpolation?.skipOnVariables !== void 0 ? options.interpolation.skipOnVariables : this.options.interpolation.skipOnVariables;
 			if (isString(str) && !str.includes(this.prefixText)) return str;
@@ -1196,9 +1210,12 @@ var i18nextify = (function() {
 						continue;
 					}
 					const matchedVar = match[1].trim();
+					const matchEnd = todo.regex.lastIndex;
 					value = handleFormat(matchedVar);
+					todo.regex.lastIndex = matchEnd;
 					if (value === void 0) if (typeof missingInterpolationHandler === "function") {
 						const temp = missingInterpolationHandler(str, match, options);
+						todo.regex.lastIndex = matchEnd;
 						value = isString(temp) ? temp : "";
 					} else if (options && Object.prototype.hasOwnProperty.call(options, matchedVar.split(this.formatSeparator)[0].trim())) value = "";
 					else if (skipOnVariables) {
@@ -1215,8 +1232,7 @@ var i18nextify = (function() {
 					if (skipOnVariables) {
 						if (todo.regex === this.regexpUnescape) unescapedValues.push([match.index, match.index + safeValue.length]);
 						else shift += safeValue.length - match[0].length;
-						todo.regex.lastIndex += safeValue.length;
-						todo.regex.lastIndex -= match[0].length;
+						todo.regex.lastIndex = matchEnd + safeValue.length - match[0].length;
 					} else todo.regex.lastIndex = 0;
 					replaces++;
 					if (replaces >= this.maxReplaces) break;
@@ -1330,8 +1346,8 @@ var i18nextify = (function() {
 		const cache = /* @__PURE__ */ new Map();
 		return (v, l, o) => {
 			let optForCache = o;
-			if (o && o.interpolationkey && o.formatParams && o.formatParams[o.interpolationkey] && o[o.interpolationkey]) optForCache = {
-				...optForCache,
+			if (o?.interpolationkey && o[o.interpolationkey] !== void 0) optForCache = {
+				...o,
 				[o.interpolationkey]: void 0
 			};
 			let key;

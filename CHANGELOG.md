@@ -1,3 +1,7 @@
+### 6.0.5
+
+- security: bundles i18next 27.2.13 (from 27.2.12), which fixes [GHSA-8wxj-2q28-5gvw](https://github.com/i18next/i18next/security/advisories/GHSA-8wxj-2q28-5gvw): a `t()` call with `interpolation` options of its own could leave them, `escapeValue: false` included, on the interpolator for later calls. i18nextify itself passes no such options, so only code of the page that calls `t()` with them was exposed. 27.2.13 also hardens the lookup of keys with very many segments and reuses one formatter per placeholder; see the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md).
+
 ### 6.0.4
 
 - fix: with `namespaceFromPath`, a page path with a non-ASCII letter or a space gave a namespace with percent escapes (`/über` became `root_%C3%BCber`). i18next-http-backend refuses such a name, as i18next-locize-backend 9.0.2 to 10.2.0 did, and 10.2.1 would load and save it under the escaped name. The path segments are decoded now (`root_über`), as the address bar shows them; escapes of `/`, `?`, `#` and the other reserved characters stay as they are. i18next-http-backend still refuses a namespace with a space.
