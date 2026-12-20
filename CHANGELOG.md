@@ -1,3 +1,7 @@
+### 6.0.6
+
+- security: bundles i18next 27.2.16 (from 27.2.13), which fixes [GHSA-5xg9-f724-hv46](https://github.com/i18next/i18next/security/advisories/GHSA-5xg9-f724-hv46): a value in the `defaultValue` or `joinArrays` of `$t()` options could add a placeholder or a nesting that the nested lookup resolved, so a `{{- var}}` in it wrote another value unescaped. i18nextify passes to `t()` only what the page holds (its text as `defaultValue` and the JSON of an `i18next-options` attribute), so only a page that puts outside input into `i18next-options` and has a translation with such a `$t()` was exposed. 27.2.16 also no longer throws on a number as `defaultValue` in `$t()` options; see the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md).
+
 ### 6.0.5
 
 - security: bundles i18next 27.2.13 (from 27.2.12), which fixes [GHSA-8wxj-2q28-5gvw](https://github.com/i18next/i18next/security/advisories/GHSA-8wxj-2q28-5gvw): a `t()` call with `interpolation` options of its own could leave them, `escapeValue: false` included, on the interpolator for later calls. i18nextify itself passes no such options, so only code of the page that calls `t()` with them was exposed. 27.2.13 also hardens the lookup of keys with very many segments and reuses one formatter per placeholder; see the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md).

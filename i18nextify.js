@@ -1099,6 +1099,17 @@ var i18nextify = (function() {
 		return path;
 	};
 	const escapeNestingOptionsValue = (value) => makeString(value).replace(/["'\\&<>\u0000-\u001f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+	const countStarts = (value, marks) => {
+		if (isString(value)) {
+			let n = 0;
+			marks.forEach((m) => {
+				for (let i = value.indexOf(m); i !== -1; i = value.indexOf(m, i + 1)) n += 1;
+			});
+			return n;
+		}
+		if (value && typeof value === "object") return Object.values(value).reduce((n, v) => n + countStarts(v, marks), 0);
+		return 0;
+	};
 	var Interpolator = class {
 		constructor(options = {}, logger = baseLogger) {
 			this.logger = logger.create("interpolator");
@@ -1165,11 +1176,11 @@ var i18nextify = (function() {
 					interpolationkey: k
 				});
 			};
-			this.resetRegExp();
 			if (this.logger.debug && typeof str === "string" && /\$t\([^)]*\{[^}]*\{\{-/.test(str)) this.logger.warn("nesting options string contains a variable inserted unescaped with {{- }}: if its value is attacker-controlled it can inject additional nesting options (e.g. redirect lng/ns). Use {{var}} there, which is escaped for the options, or sanitise untrusted input before passing it to t().");
 			const missingInterpolationHandler = options?.missingInterpolationHandler || this.options.missingInterpolationHandler;
 			const skipOnVariables = options?.interpolation?.skipOnVariables !== void 0 ? options.interpolation.skipOnVariables : this.options.interpolation.skipOnVariables;
 			if (isString(str) && !str.includes(this.prefixText)) return str;
+			this.resetRegExp();
 			if (!escape) {
 				escape = (val) => this.escapeValue ? this.escape(val) : val;
 				if (isString(str) && str.includes(this.nestingPrefixText)) {
@@ -1202,6 +1213,7 @@ var i18nextify = (function() {
 			let shift = 0;
 			todos.forEach((todo) => {
 				replaces = 0;
+				todo.regex.lastIndex = 0;
 				while (match = todo.regex.exec(str)) {
 					const at = match.index - shift;
 					const written = unescapedValues.find(([start, end]) => at >= start && at < end);
@@ -1213,10 +1225,12 @@ var i18nextify = (function() {
 					const matchEnd = todo.regex.lastIndex;
 					value = handleFormat(matchedVar);
 					todo.regex.lastIndex = matchEnd;
+					let fromHandler = false;
 					if (value === void 0) if (typeof missingInterpolationHandler === "function") {
 						const temp = missingInterpolationHandler(str, match, options);
 						todo.regex.lastIndex = matchEnd;
 						value = isString(temp) ? temp : "";
+						fromHandler = true;
 					} else if (options && Object.prototype.hasOwnProperty.call(options, matchedVar.split(this.formatSeparator)[0].trim())) value = "";
 					else if (skipOnVariables) {
 						if (this.logger.debug) this.logger.once(`${original}\u0000${match[0]}`, "warn", `missed to pass in variable ${matchedVar} for interpolating ${original}`);
@@ -1227,7 +1241,7 @@ var i18nextify = (function() {
 						value = "";
 					}
 					else if (!isString(value) && !this.useRawValueToEscape) value = makeString(value);
-					const safeValue = makeString(todo.safeValue(value));
+					const safeValue = makeString(todo.safeValue(value, fromHandler));
 					str = str.slice(0, match.index) + safeValue + str.slice(match.index + match[0].length);
 					if (skipOnVariables) {
 						if (todo.regex === this.regexpUnescape) unescapedValues.push([match.index, match.index + safeValue.length]);
@@ -1260,11 +1274,23 @@ var i18nextify = (function() {
 				};
 				try {
 					const parsed = parse(escapeNestingOptionsValue);
-					const verbatim = this.escapeValue ? Object.keys(parsed).filter((k) => k.startsWith("defaultValue") || k === "joinArrays") : [];
+					const verbatim = Object.keys(parsed).filter((k) => k.startsWith("defaultValue") || k === "joinArrays");
 					if (verbatim.length) {
-						const escaped = parse((val) => escapeNestingOptionsValue(this.escape(val)));
+						const fill = this.escapeValue ? (val) => escapeNestingOptionsValue(this.escape(val)) : escapeNestingOptionsValue;
+						const escaped = this.escapeValue ? parse(fill) : parsed;
+						const skipOnVariables = options.interpolation?.skipOnVariables ?? this.options.interpolation.skipOnVariables;
+						const marks = [this.prefixText, this.nestingPrefixText];
+						const digit = [
+							"1",
+							"2",
+							"3"
+						].find((d) => !marks.some((m) => m.includes(d)));
+						const literal = skipOnVariables && verbatim.some((k) => countStarts(escaped[k], marks) > 0) && parse((val, fromHandler) => fromHandler ? fill(val) : digit);
 						verbatim.forEach((k) => {
-							parsed[k] = escaped[k];
+							if (literal && countStarts(escaped[k], marks) > countStarts(literal[k], marks)) {
+								this.logger.warn(`a value in the nesting options of ${key} adds a placeholder or a nesting to ${k}, which is left out`);
+								delete parsed[k];
+							} else parsed[k] = escaped[k];
 						});
 					}
 					clonedOptions = inheritedOptions ? {
@@ -1275,7 +1301,6 @@ var i18nextify = (function() {
 					this.logger.warn(`failed parsing options string in nesting for key ${key}`, e);
 					return `${key}${sep}${optionsString}`;
 				}
-				if (clonedOptions.defaultValue && clonedOptions.defaultValue.includes(this.prefix)) delete clonedOptions.defaultValue;
 				return key;
 			};
 			if (isString(str) && !str.includes(this.nestingPrefixText)) return str;
