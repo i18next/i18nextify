@@ -1,3 +1,7 @@
+### 6.0.7
+
+- security: bundles i18next 27.2.17 (from 27.2.16), which fixes [GHSA-w4q2-6pcp-m7vr](https://github.com/i18next/i18next/security/advisories/GHSA-w4q2-6pcp-m7vr): a long text with many unclosed placeholders (`{{{{{{…`) blocked `t()` for seconds. i18nextify passes the text of the page to `t()`, so a page that shows long text from outside, comments for example, could freeze the browser tab. See the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md).
+
 ### 6.0.6
 
 - security: bundles i18next 27.2.16 (from 27.2.13), which fixes [GHSA-5xg9-f724-hv46](https://github.com/i18next/i18next/security/advisories/GHSA-5xg9-f724-hv46): a value in the `defaultValue` or `joinArrays` of `$t()` options could add a placeholder or a nesting that the nested lookup resolved, so a `{{- var}}` in it wrote another value unescaped. i18nextify passes to `t()` only what the page holds (its text as `defaultValue` and the JSON of an `i18next-options` attribute), so only a page that puts outside input into `i18next-options` and has a translation with such a `$t()` was exposed. 27.2.16 also no longer throws on a number as `defaultValue` in `$t()` options; see the [i18next changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md).
